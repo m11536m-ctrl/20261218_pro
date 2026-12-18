@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="用手勢或按鈕瀏覽風景照片，也可切換為表情偵測。">
+  <title>手勢相簿 · Gesture Gallery</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script type="module" src="{{ url_for('static', filename='app.mjs') }}"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-content">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">✦</span>
+        <span>Gesture Gallery</span>
+      </div>
+      <p class="privacy"><span class="icon-lock" aria-hidden="true"></span>影像僅在裝置上處理</p>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <h1>手勢相簿</h1>
+      <p>開啟攝影機，用手勢翻閱照片，或切換為表情偵測。</p>
+    </div>
+
+    <div class="workspace">
+      <section class="panel" aria-labelledby="camera-heading">
+        <div class="panel-header">
+          <h2 id="camera-heading"><span class="icon-camera" aria-hidden="true"></span>攝影機</h2>
+          <span id="camera-status" class="camera-status" role="status">未啟用</span>
+        </div>
+
+        <div class="camera-stage" id="camera-stage" data-state="idle">
+          <video id="camera-video" playsinline muted aria-label="鏡像攝影機預覽"></video>
+          <canvas id="hand-overlay" aria-hidden="true"></canvas>
+          <div class="camera-placeholder" id="camera-placeholder">
+            <span class="camera-emblem" aria-hidden="true"><span class="icon-camera"></span></span>
+            <p id="camera-title">攝影機尚未開啟</p>
+            <p id="camera-message" aria-live="polite">請開啟攝影機並允許瀏覽器使用相機。</p>
+          </div>
+        </div>
+
+        <div class="camera-controls">
+          <button class="primary-button" id="camera-toggle" type="button"><span class="icon-camera" aria-hidden="true"></span><span id="camera-button-label">開啟攝影機</span></button>
+          <p class="detection-feedback" id="detection-feedback" role="status">等待啟用</p>
+        </div>
+        <div class="detector-options">
+          <div class="option-group" role="group" aria-label="偵測模式">
+            <button type="button" data-mode="gesture" aria-pressed="true">手勢偵測</button>
+            <button type="button" data-mode="expression" aria-pressed="false">表情偵測</button>
+          </div>
+          <div id="expression-options" hidden>
+            <div class="option-group" role="group" aria-label="表情偵測項目" aria-describedby="expression-hint">
+              <button type="button" data-expression="all" aria-pressed="true">全部</button>
+              <button type="button" data-expression="happy" aria-pressed="false">開心</button>
+              <button type="button" data-expression="sad" aria-pressed="false">難過</button>
+              <button type="button" data-expression="angry" aria-pressed="false">生氣</button>
+            </div>
+            <p id="expression-hint" class="expression-hint">開心時微笑，難過時嘟嘴，生氣時皺眉。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="gallery-heading">
+        <div class="panel-header">
+          <h2 id="gallery-heading"><span class="icon-image" aria-hidden="true"></span>風景相簿</h2>
+          <span class="photo-count"><b id="photo-index">01</b> <span>/</span> {{ '%02d' | format(photos|length) }}</span>
+        </div>
+
+        <figure class="photo-stage">
+          <img id="current-photo" src="{{ photos[0].src }}" alt="{{ photos[0].alt }}" fetchpriority="high">
+          <figcaption aria-live="polite" aria-atomic="true">
+            <strong id="photo-name">{{ photos[0].name }}</strong>
+            <span id="photo-place">{{ photos[0].place }}</span>
+          </figcaption>
+        </figure>
+
+        <div class="gallery-controls" role="group" aria-label="圖片控制">
+          <button type="button" data-action="first" disabled><span aria-hidden="true">⇤</span>第一張</button>
+          <button type="button" data-action="previous"{% if photos|length == 1 %} disabled{% endif %}><span aria-hidden="true">←</span>上一張</button>
+          <button type="button" data-action="next"{% if photos|length == 1 %} disabled{% endif %}>下一張<span aria-hidden="true">→</span></button>
+          <button type="button" data-action="last"{% if photos|length == 1 %} disabled{% endif %}>最後一張<span aria-hidden="true">⇥</span></button>
+        </div>
+        <div class="thumbnails" role="group" aria-label="選擇圖片">
+          {% for photo in photos %}
+          <button type="button" data-photo="{{ loop.index0 }}" aria-label="第 {{ loop.index }} 張，{{ photo.name }}"{% if loop.first %} aria-current="true"{% endif %}>
+            <img src="{{ photo.src }}" alt="" loading="lazy">
+          </button>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <section class="guide" id="gesture-guide" aria-labelledby="guide-heading">
+      <div class="guide-header">
+        <h2 id="guide-heading">手勢指南</h2>
+        <p>將單手放在畫面中央，手掌朝向鏡頭。</p>
+      </div>
+      <ul class="gesture-list">
+        <li data-gesture="previous"><span class="gesture-icon" aria-hidden="true">←</span><div><strong>手掌向左移</strong><span>上一張</span></div></li>
+        <li data-gesture="next"><span class="gesture-icon" aria-hidden="true">→</span><div><strong>手掌向右移</strong><span>下一張</span></div></li>
+        <li data-gesture="first"><span class="gesture-icon" aria-hidden="true">⇤</span><div><strong>伸出食指</strong><span>第一張</span></div></li>
+        <li data-gesture="last"><span class="gesture-icon" aria-hidden="true">⇥</span><div><strong>伸出小指</strong><span>最後一張</span></div></li>
+        <li data-gesture="fist"><span class="gesture-icon" aria-hidden="true">◐</span><div><strong>握拳</strong><span>讓照片變透明</span></div></li>
+        <li data-gesture="flip"><span class="gesture-icon" aria-hidden="true">↕</span><div><strong>OK 手勢</strong><span>上下翻轉照片</span></div></li>
+      </ul>
+    </section>
+
+    <noscript><p>請啟用 JavaScript 以使用圖片切換和手勢偵測。</p></noscript>
+  </main>
+
+  <script id="photo-data" type="application/json">{{ photos | tojson }}</script>
+</body>
+</html>
